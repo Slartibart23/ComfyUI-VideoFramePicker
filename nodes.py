@@ -23,7 +23,7 @@ class VideoFramePicker:
                                "Updated automatically while scrubbing the preview player.",
                 }),
                 "output_mode": (["image_output", "save_file", "both"], {
-                    "default": "both",
+                    "default": "image_output",
                     "tooltip": "image_output: only emit the IMAGE tensor. "
                                "save_file: only write the frame to disk when the workflow runs. "
                                "both: do both.",

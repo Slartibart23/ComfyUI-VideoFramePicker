@@ -143,15 +143,19 @@ app.registerExtension({
 
       const ctl = el("div", "vfp-row");
       const bFirst = el("button", null, "⏮");   bFirst.title = "First frame";
+      const bPrev100 = el("button", null, "-100"); bPrev100.title = "Back 100 frames";
+      const bPrev50 = el("button", null, "-50"); bPrev50.title = "Back 50 frames";
       const bPrev10 = el("button", null, "-10"); bPrev10.title = "Back 10 frames (Shift+←)";
       const bPrev = el("button", null, "◀ -1");   bPrev.title = "Previous frame (←, pauses playback)";
       const bNext = el("button", null, "+1 ▶");   bNext.title = "Next frame (→, pauses playback)";
       const bNext10 = el("button", null, "+10"); bNext10.title = "Forward 10 frames (Shift+→)";
+      const bNext50 = el("button", null, "+50"); bNext50.title = "Forward 50 frames";
+      const bNext100 = el("button", null, "+100"); bNext100.title = "Forward 100 frames";
       const bLast = el("button", null, "⏭");    bLast.title = "Last frame";
       const bExport = el("button", "vfp-export", "Save frame now");
       bExport.title = "Write the visible frame to disk immediately, without running the workflow. "
                     + "Uses output_dir, file_format, jpg_quality and overwrite from this node.";
-      ctl.append(bFirst, bPrev10, bPrev, bNext, bNext10, bLast, el("div", "vfp-spacer"), bExport);
+      ctl.append(bFirst, bPrev100, bPrev50, bPrev10, bPrev, bNext, bNext10, bNext50, bNext100, bLast, el("div", "vfp-spacer"), bExport);
       root.appendChild(ctl);
 
       const summary = el("div", "vfp-summary");
@@ -435,6 +439,10 @@ app.registerExtension({
       bNext.onclick = () => step(1);
       bPrev10.onclick = () => step(-10);
       bNext10.onclick = () => step(10);
+      bPrev50.onclick = () => step(-50);
+      bNext50.onclick = () => step(50);
+      bPrev100.onclick = () => step(-100);
+      bNext100.onclick = () => step(100);
 
       root.addEventListener("keydown", (e) => {
         if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -10 : -1); }

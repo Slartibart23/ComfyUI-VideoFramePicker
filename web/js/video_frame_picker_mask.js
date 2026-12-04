@@ -169,6 +169,17 @@ export function attachMask({ node, stage, player, getFrame, setStatus, relayout 
   for (const c of fillW?.options?.values || []) fillSel.add(new Option(c, c));
   fillSel.title = "fill_color: colour outside the freehand shape";
   fillSel.onchange = () => { fillW.value = fillSel.value; fillW.callback?.(fillW.value); };
+  const ratioSel = el("select");
+  for (const r of ["free", "1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9"]) ratioSel.add(new Option(r === "free" ? "free ratio" : r, r));
+  ratioSel.title = "Aspect ratio of the rectangle (pixels). Applies to drawing and resizing; choosing one adjusts the current rectangle";
+  ratioSel.onchange = () => {
+    const r = ratioValue();
+    if (r && data.rect) {
+      const [x, y, w, h] = data.rect;
+      data.rect = fitToRatio(x + w / 2, y + h / 2, w, h, r);
+      save();
+    }
+  };
   const editBtn = btn("✎ Edit", "Edit the mask on the player (draw, move, resize). Click again to use the player controls", () => setEditing(!editing));
   const tools = {
     brush: btn("Brush", "Paint the area to keep", () => { tool = "brush"; refreshToolbar(); }),
@@ -198,7 +209,7 @@ export function attachMask({ node, stage, player, getFrame, setStatus, relayout 
   srcRow.append(cropBtn);
   const hint = el("span");
   hint.style.cssText = "opacity:.7;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
-  row.append(editBtn, tools.brush, tools.lasso, tools.erase, tools.move, size, fillSel, clearBtn, meBtn, meDelPaint, hint);
+  row.append(editBtn, tools.brush, tools.lasso, tools.erase, tools.move, size, fillSel, ratioSel, clearBtn, meBtn, meDelPaint, hint);
 
   const mode = () => srcW.value || "none";
   const drawMode = () => mode() === "rectangle" || mode() === "freehand";
@@ -221,6 +232,7 @@ export function attachMask({ node, stage, player, getFrame, setStatus, relayout 
     cropBtn.style.background = cropW?.value ? "#2a6db0" : "";
     fillSel.style.display = m === "freehand" ? "" : "none";
     fillSel.value = fillW?.value || "yellow";
+    ratioSel.style.display = m === "rectangle" ? "" : "none";
     editBtn.style.display = "";
     clearBtn.style.display = "";
     size.style.display = m === "freehand" && (tool === "brush" || tool === "erase") ? "" : "none";
@@ -307,6 +319,56 @@ export function attachMask({ node, stage, player, getFrame, setStatus, relayout 
     if (type.includes("n")) T = lim(T + dy);
     if (type.includes("s")) B = lim(B + dy);
     return [Math.min(L, R), Math.min(T, B), Math.max(Math.abs(R - L), 0.005), Math.max(Math.abs(B - T), 0.005)];
+  }
+
+  // ---------- rectangle aspect ratio (pixel ratio w/h, 0 = free) ----------
+  const ratioValue = () => {
+    if (ratioSel.value === "free") return 0;
+    const [a, b] = ratioSel.value.split(":").map(Number);
+    return a / b;
+  };
+  const frameAspect = () => player.videoWidth / player.videoHeight;
+
+  // rectangle of pixel ratio r centred on (cx, cy) that fits into a w x h area, clamped to the frame
+  function fitToRatio(cx, cy, w, h, r) {
+    const k = frameAspect();
+    const nw = Math.min(w, h * r / k, 1, r / k);
+    const nh = nw * k / r;
+    return [Math.min(Math.max(cx - nw / 2, 0), 1 - nw), Math.min(Math.max(cy - nh / 2, 0), 1 - nh), nw, nh];
+  }
+
+  // rectangle with pixel ratio r spanned from the anchor a to the pointer p, kept inside the frame
+  function ratioRect(a, p, r) {
+    const k = frameAspect();
+    const sx = p[0] < a[0] ? -1 : 1, sy = p[1] < a[1] ? -1 : 1;
+    let w = Math.max(Math.abs(p[0] - a[0]), Math.abs(p[1] - a[1]) * r / k);
+    let h = w * k / r;
+    const f = Math.min(1, (sx > 0 ? 1 - a[0] : a[0]) / (w || 1), (sy > 0 ? 1 - a[1] : a[1]) / (h || 1));
+    w *= f;
+    h *= f;
+    return [sx > 0 ? a[0] : a[0] - w, sy > 0 ? a[1] : a[1] - h, w, h];
+  }
+
+  // resize with a fixed ratio: corners keep the opposite corner, edges keep the centre of the other axis
+  function resizeRatio(b, type, dx, dy, r) {
+    const [x, y, w, h] = b;
+    const k = frameAspect();
+    if (type.length === 2) {
+      const anchor = [type.includes("w") ? x + w : x, type.includes("n") ? y + h : y];
+      const corner = [type.includes("w") ? x + dx : x + w + dx, type.includes("n") ? y + dy : y + h + dy];
+      return ratioRect(anchor, corner, r);
+    }
+    const rb = resizeBB(b, type, dx, dy, true);
+    const horizontal = type === "e" || type === "w";
+    let nw = horizontal ? rb[2] : rb[3] * r / k;
+    let nh = nw * k / r;
+    const f = Math.min(1, 1 / nw, 1 / nh);
+    nw *= f;
+    nh *= f;
+    const cx = x + w / 2, cy = y + h / 2;
+    const nx = horizontal ? (type === "w" ? x + w - nw : x) : Math.min(Math.max(cx - nw / 2, 0), 1 - nw);
+    const ny = horizontal ? Math.min(Math.max(cy - nh / 2, 0), 1 - nh) : (type === "n" ? y + h - nh : y);
+    return [nx, ny, nw, nh];
   }
 
   // maps points of the box b0 onto the box b1
@@ -431,13 +493,18 @@ export function attachMask({ node, stage, player, getFrame, setStatus, relayout 
     e.stopPropagation();
     const pt = [clamp01(p.rx), clamp01(p.ry)];
     if (drag.xform) {
-      drag.bb = resizeBB(drag.bb0, drag.xform, p.rx - drag.start[0], p.ry - drag.start[1], mode() === "rectangle");
+      const rect = mode() === "rectangle";
+      const dx = p.rx - drag.start[0], dy = p.ry - drag.start[1];
+      drag.bb = rect && ratioValue() && drag.xform !== "move"
+        ? resizeRatio(drag.bb0, drag.xform, dx, dy, ratioValue())
+        : resizeBB(drag.bb0, drag.xform, dx, dy, rect);
     } else if (drag.stroke) {
       const last = drag.stroke.p[drag.stroke.p.length - 1];
       if (Math.hypot((pt[0] - last[0]) * box.w, (pt[1] - last[1]) * box.h) >= 1.5) drag.stroke.p.push(pt);
     } else {
-      drag.rect = [Math.min(drag.start[0], pt[0]), Math.min(drag.start[1], pt[1]),
-                   Math.abs(pt[0] - drag.start[0]), Math.abs(pt[1] - drag.start[1])];
+      drag.rect = ratioValue() ? ratioRect(drag.start, pt, ratioValue())
+        : [Math.min(drag.start[0], pt[0]), Math.min(drag.start[1], pt[1]),
+           Math.abs(pt[0] - drag.start[0]), Math.abs(pt[1] - drag.start[1])];
     }
     draw();
   });

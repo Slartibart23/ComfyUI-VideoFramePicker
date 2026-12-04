@@ -51,12 +51,12 @@ Restart ComfyUI.
 |---|---|
 | `video` | File from the input folder. |
 | `frame_index` | 1-based frame number. Updated while scrubbing. Clamped to the video length. |
-| `output_mode` | `image_output`, `save_file` or `both` (applies when the workflow runs). |
+| `output_mode` | `image_output` (default), `save_file` or `both` (applies when the workflow runs). |
 | `output_dir` | Empty = `ComfyUI/output`. Relative paths are created inside `output`, absolute paths are used as-is. |
 | `file_format` | `jpg` or `png`. |
 | `jpg_quality` | 1–100, JPEG only. |
 | `overwrite` | Overwrite existing files, otherwise append `_001`, `_002`, … |
-| `mask_source` | `none` (empty mask), `MaskEditor` (mask and paint colour painted in ComfyUI's MaskEditor via the *Mask Editor* button), `rectangle` (drag on the player) or `freehand` (brush, lasso, eraser; outside the shape the image is filled with `fill_color`). Use *✎ Edit* to draw, click it again to use the player controls. In edit mode an existing mask can be moved and resized with its handles (rectangle always, freehand with *Move/Size*, MaskEditor mask directly). |
+| `mask_source` | `none` (empty mask), `MaskEditor` (mask and paint colour painted in ComfyUI's MaskEditor via the *Mask Editor* button), `rectangle` (drag on the player) or `freehand` (brush, lasso, eraser; outside the shape the image is filled with `fill_color`). Use *✎ Edit* to draw, click it again to use the player controls. In edit mode an existing mask can be moved and resized with its handles (rectangle always, freehand with *Move/Size*, MaskEditor mask directly). The rectangle can be locked to an aspect ratio (1:1, 2:3, 3:2, 3:4, 4:3, 9:16, 16:9) with the ratio dropdown; "free ratio" is the default. |
 | `fill_color` | Colour outside the freehand shape. |
 | `crop_to_mask` | Crop `image` and `mask` to the bounding box of the mask. The saved file is never cropped. |
 
